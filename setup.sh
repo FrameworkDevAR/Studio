@@ -7,7 +7,7 @@
 #                            range in the config to take it
 # It installs Homebrew's Apache, PHP, MariaDB, Redis, Node.js and mkcert, turns on what the
 # vhosts need in Apache's config, which is kept and checked first, and links the SwiftBar
-# plugin. It can be run again, and skips what is already there.
+# plugin, and makes Studio.app. It can be run again, and skips what is already there.
 
 # It is written for bash, and a shell that is not, like zsh, hands it to bash, where it starts
 # again from here. It is a bash script rather than a node one, as node may not be installed yet
@@ -37,6 +37,11 @@ NEWSYSLOG=/etc/newsyslog.d/homebrew-httpd.conf
 PLUGIN=swiftbar.10s.js
 PLUGINS_DEFAULT=~/Documents/SwiftBar
 STUDIO_URL=http://localhost:9900
+
+# Studio's own window, built from mac/Studio.swift
+APP=~/Applications/Studio.app
+LSREGISTER=/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework\
+/Support/lsregister
 
 TMP=$(mktemp -d)
 LOG=$TMP/log
@@ -1153,7 +1158,75 @@ setup_studio() {
     else
         run "Linking the SwiftBar plugin" link_plugin
     fi
+
+    # Built again when its source is newer than it, as after a pull that changed it
+    if ! xcrun --find swiftc >/dev/null 2>&1; then
+        passed "Studio.app" "needs Swift, from xcode-select --install"
+    elif [ "$APP/Contents/MacOS/Studio" -nt mac/Studio.swift ] \
+        && [ "$APP/Contents/MacOS/Studio" -nt mac/Studio.icns ]; then
+        already "Studio.app" "$(tilde "$APP")"
+    elif [ -d "$APP" ]; then
+        run "Updating Studio.app" build_app
+    else
+        printf '%s\n' "$BAR"
+        choose "Make Studio.app?" 0 "Yes|a window of its own, with its Dock icon" \
+            "No|Studio opens in the browser"
+        if [ "$CHOICE" -eq 0 ]; then
+            run "Making Studio.app" build_app
+        fi
+    fi
     printf '%s\n' "$BAR"
+}
+
+# Builds Studio.app in ~/Applications: mac/Studio.swift compiled with swiftc, the icon, and
+# the Info.plist, which tells the app where Studio is, to start its server, and takes the
+# studio:// links the menu opens its pages with. A copy that is open quits first
+build_app() {
+    osascript -e 'tell application id "com.studio.app" to quit' 2>/dev/null || true
+    rm -rf "$APP"
+    mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
+
+    status "compiling"
+    xcrun swiftc -O -o "$APP/Contents/MacOS/Studio" mac/Studio.swift
+    cp mac/Studio.icns "$APP/Contents/Resources/Studio.icns"
+    cat >"$APP/Contents/Info.plist" <<EOF
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN"
+    "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+    <key>CFBundleName</key><string>Studio</string>
+    <key>CFBundleDisplayName</key><string>Studio</string>
+    <key>CFBundleIdentifier</key><string>com.studio.app</string>
+    <key>CFBundleExecutable</key><string>Studio</string>
+    <key>CFBundleIconFile</key><string>Studio</string>
+    <key>CFBundlePackageType</key><string>APPL</string>
+    <key>CFBundleShortVersionString</key><string>$(version_of_studio)</string>
+    <key>CFBundleVersion</key><string>1</string>
+    <key>LSMinimumSystemVersion</key><string>13.0</string>
+    <key>LSApplicationCategoryType</key><string>public.app-category.developer-tools</string>
+    <key>NSHighResolutionCapable</key><true/>
+    <key>NSPrincipalClass</key><string>NSApplication</string>
+    <key>NSAppTransportSecurity</key><dict><key>NSAllowsLocalNetworking</key><true/></dict>
+    <key>LSEnvironment</key><dict><key>STUDIO_DIR</key><string>$ROOT</string></dict>
+    <key>CFBundleURLTypes</key>
+    <array><dict>
+        <key>CFBundleURLName</key><string>Studio's pages</string>
+        <key>CFBundleURLSchemes</key><array><string>studio</string></array>
+    </dict></array>
+</dict>
+</plist>
+EOF
+
+    codesign --force --deep -s - "$APP" 2>/dev/null || true
+    touch "$APP"
+    "$LSREGISTER" -f "$APP" 2>/dev/null || true
+    detail "$(tilde "$APP")"
+}
+
+# Studio's version, from its package.json
+version_of_studio() {
+    sed -n 's/^ *"version" *: *"\(.*\)".*/\1/p' package.json
 }
 
 # Starts Studio and opens its page, the way the menu's entry does

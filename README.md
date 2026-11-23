@@ -11,8 +11,9 @@ cd Studio
 ./setup.sh
 ```
 
-It installs the stack, readies Apache, writes the config and links the SwiftBar
-plugin, asking before each step. Run it again at any time, or update the stack alone:
+It installs the stack, readies Apache, writes the config, links the SwiftBar
+plugin and makes Studio.app, asking before each step. Run it again at any time, or
+update the stack alone:
 
 ```
 ./setup.sh update        # the updates the config's versions allow
@@ -27,6 +28,11 @@ backend/main.js
 
 Then open [http://localhost:9900](http://localhost:9900), or use **🎛️ Studio** in the
 SwiftBar menu. It needs no packages, and its settings are changed from Studio itself.
+
+`~/Applications/Studio.app` is Studio in a window of its own, with its Dock icon
+(`mac/Studio.swift`, built by the setup with the Swift compiler from Xcode or
+`xcode-select --install`). It starts Studio when it is not running, and the menu's
+entries open in it instead of the browser. Links to sites still open in the browser.
 
 ## What it uses
 

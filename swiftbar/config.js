@@ -76,9 +76,15 @@ const EXTRA_SERVERS = PROJECTS.flatMap((project) => project.servers.map((server)
 
 // Studio, started on demand. node resolves the link SwiftBar runs this through,
 // so import.meta.dirname is the plugin's folder, inside Studio's.
-// Its version is kept in package.json only, and the menu shows it by Studio's entry.
+// Its version is kept in package.json only, and the menu shows it by Studio's entry. The
+// app is its own window, which setup.sh makes from mac/Studio.swift.
 const STUDIO_DIR = path.join(import.meta.dirname, "..");
-const STUDIO     = { dir : STUDIO_DIR, port : 9900, version : readVersion(STUDIO_DIR) };
+const STUDIO     = {
+    dir     : STUDIO_DIR,
+    port    : 9900,
+    version : readVersion(STUDIO_DIR),
+    app     : path.join(HOME, "Applications", "Studio.app"),
+};
 
 // Flags that let the menu show "Starting…" while an action runs: the stack's
 // holds its label, since it covers both start and stop all.

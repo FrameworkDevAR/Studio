@@ -148,10 +148,16 @@ function runAction(action, argument) {
     case "open-url":     openInBrowser(argument); break;
 
     // Starts Studio if it is not running, then focuses its tab, at one of its pages when
-    // given, as settings/updates.
+    // given, as settings/updates. Studio.app, when there is one, opens the page instead,
+    // and starts Studio itself.
     case "open-studio": {
         const page = /^[a-z/-]*$/.test(argument || "") ? argument || "" : "";
         const url  = `http://localhost:${STUDIO.port}/${page}`;
+
+        if (fs.existsSync(STUDIO.app)) {
+            execFileSync("/usr/bin/open", [ "-a", STUDIO.app, `studio://${page}` ]);
+            break;
+        }
 
         if (!Object.values(readListeningPorts()).includes(String(STUDIO.port))) {
             startDetached("node", [ "backend/main.js" ], STUDIO.dir);

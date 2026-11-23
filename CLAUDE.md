@@ -29,6 +29,11 @@ the apps and servers of each project. See the README.
 - `swiftbar.10s.js` is the SwiftBar menu plugin, which SwiftBar runs through a link in
   `~/Documents/SwiftBar/`. It is the entry; its parts are in `swiftbar/`, which node finds
   through the link.
+- `mac/Studio.swift` is `~/Applications/Studio.app`: a small native window around the page,
+  with its own Dock icon, as in the user's Repo app. It starts the server when it is down,
+  opens the pages of `studio://` links, which the menu's entries use when the app is there,
+  sends other sites to the plugin's `open-url`, and saves downloads in ~/Downloads.
+  `setup.sh` builds it with swiftc, and again when the source is newer than the app.
 - `setup.sh` sets up a Mac for Studio. It is bash, not node, as node may not be installed
   yet: a wizard with a banner, a spinner for each step and questions answered with the
   arrows. It asks before each part that changes the Mac, and skips what is already there.

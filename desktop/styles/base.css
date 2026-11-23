@@ -141,6 +141,12 @@ p { margin: 0; }
     background: var(--sidebar);
     border-right: 1px solid var(--border);
 }
+/*
+ * In Studio.app the window buttons sit on the sidebar's top, where the hidden title bar is,
+ * so the logo goes below them. In full screen there are none.
+ */
+.native .sidebar { padding-top: 40px; }
+.native.fullscreen .sidebar { padding-top: 18px; }
 .brand { display: flex; align-items: center; gap: 12px; padding: 2px 8px 6px; }
 .brand img {
     width: 44px;
