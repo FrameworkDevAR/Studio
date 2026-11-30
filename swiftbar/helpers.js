@@ -55,21 +55,27 @@ function sleep(ms) {
 
 /**
  * Starts a long-lived process that outlives this script. Its output goes to the log given,
- * emptied first, or is dropped.
+ * emptied first, or is dropped. It gets this script's environment, with the variables given
+ * over it.
  * @param {string} command
  * @param {string[]} args
  * @param {string} cwd
  * @param {string=} pathPrefix
  * @param {string=} log
+ * @param {Record<string, string>=} vars
  * @returns {number} its pid
  */
-function startDetached(command, args, cwd, pathPrefix = "", log = "") {
+function startDetached(command, args, cwd, pathPrefix = "", log = "", vars = {}) {
     const out   = log ? fs.openSync(log, "w") : "ignore";
     const child = spawn(command, args, {
         cwd,
         detached : true,
         stdio    : [ "ignore", out, out ],
-        env      : { ...process.env, PATH : pathPrefix ? `${pathPrefix}:${PATH}` : PATH },
+        env      : {
+            ...process.env,
+            ...vars,
+            PATH : pathPrefix ? `${pathPrefix}:${PATH}` : PATH,
+        },
     });
 
     child.unref();

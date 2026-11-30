@@ -154,7 +154,7 @@ async function startGroup(group, replace = false) {
     let startedApps      = 0;
 
     for (const server of stoppedServers) {
-        const found = await startTarget(server.id, server.name, replace);
+        const found = await startTarget(server.id, server.name, replace, true);
         if (found) {
             blocked.push(found);
         } else {
@@ -163,7 +163,7 @@ async function startGroup(group, replace = false) {
     }
 
     for (const app of stoppedApps) {
-        const found = await startTarget(app.dir, app.name, replace);
+        const found = await startTarget(app.dir, app.name, replace, true);
         if (found) {
             blocked.push(found);
         } else {
@@ -224,14 +224,17 @@ async function startOne(target, name, replace) {
 /**
  * Starts an app, by its folder, or a server, by its id, through the plugin, unless something
  * else holds the port it wants: then it gives what. With replace, the plugin stops that
- * first, and throws when it does not stop.
+ * first, and throws when it does not stop. Quiet, as for a project's start all, it opens no
+ * page, though the app's Vite config asks to.
  * @param {string} target
  * @param {string} name
  * @param {boolean} replace
+ * @param {boolean=} quiet
  * @returns {Promise<Blocked | null>}
  */
-async function startTarget(target, name, replace) {
-    const result = await run(SWIFTBAR, [ replace ? "replace" : "start", target ], 30_000);
+async function startTarget(target, name, replace, quiet = false) {
+    const action = `${replace ? "replace" : "start"}${quiet ? "-quiet" : ""}`;
+    const result = await run(SWIFTBAR, [ action, target ], 30_000);
     const answer = parseJson(result.stdout);
     if (answer?.started) {
         return null;

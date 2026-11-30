@@ -97,41 +97,44 @@ function runAction(action, argument) {
         startAsked([ argument ]);
         break;
 
-    // Several apps of one project, their folders joined by colons.
+    // Several apps of one project, their folders joined by colons, without opening a tab
+    // for each.
     case "start-apps":
-        startAsked(argument.split(":").filter(Boolean));
+        startAsked(argument.split(":").filter(Boolean), true);
         break;
 
     case "start-extra":
         startAsked([ argument ]);
         break;
 
-    // Every stopped server, or those of the project named.
+    // Every stopped server, or those of the project named, without opening their pages.
     case "start-extras":
         startAsked(readExtraServers(readListeningPorts())
             .filter((server) => !server.pid && !server.starting
                 && (!argument || server.group === argument))
-            .map((server) => server.id));
+            .map((server) => server.id), true);
         break;
 
     // Not menu entries: Studio's starts, which ask in its page instead. start leaves an app
     // or server whose port is taken, and says by what; replace stops that first. Each
-    // prints its answer as JSON.
-    case "start": {
+    // prints its answer as JSON. The -quiet ones, for a project's start all, open no pages.
+    case "start":
+    case "start-quiet": {
         const blocker = blockerOf(argument);
         if (!blocker) {
-            startTarget(argument);
+            startTarget(argument, action === "start-quiet");
         }
 
         console.log(JSON.stringify({ started : !blocker, blocker }));
         break;
     }
 
-    case "replace": {
+    case "replace":
+    case "replace-quiet": {
         const blocker = blockerOf(argument);
         const free    = !blocker || freePort(blocker);
         if (free) {
-            startTarget(argument);
+            startTarget(argument, action === "replace-quiet");
         }
 
         refreshMenu();
@@ -228,16 +231,17 @@ function runAction(action, argument) {
  * Starts apps and servers from the menu. Those whose port something else holds are asked
  * about in one dialog: stopping what holds them and starting them, or skipping them.
  * @param {string[]} targets app folders and server ids
+ * @param {boolean=} quiet whether to start them without opening their pages
  * @returns {void}
  */
-function startAsked(targets) {
+function startAsked(targets, quiet = false) {
     const blocked = new Map();
     for (const target of targets) {
         const blocker = blockerOf(target);
         if (blocker) {
             blocked.set(target, blocker);
         } else {
-            startTarget(target);
+            startTarget(target, quiet);
         }
     }
 
@@ -247,7 +251,7 @@ function startAsked(targets) {
 
     for (const [ target, blocker ] of blocked) {
         if (freePort(blocker)) {
-            startTarget(target);
+            startTarget(target, quiet);
         }
     }
     refreshMenu();
@@ -256,16 +260,20 @@ function startAsked(targets) {
 /**
  * Starts an app, by its folder, with its npm start, or a server, by its id, with its own
  * command, its output kept in a log. It is flagged as starting, and a detached copy
- * follows it, so the menu is not blocked; its page is not opened, as that is Open's job.
+ * follows it, so the menu is not blocked.
  * @param {string} target
+ * @param {boolean=} quiet whether to start it without opening its page
  * @returns {void}
  */
-function startTarget(target) {
+function startTarget(target, quiet = false) {
     const server = EXTRA_SERVERS.find((one) => one.id === target);
     const log    = logOf(target);
-    const pid    = server
-        ? startDetached(server.command, server.args, server.dir, server.pathPrefix, log)
-        : startDetached("npm", [ "run", "start" ], target, "", log);
+
+    // The apps' Vite configs open a tab when they set server.open, unless BROWSER is none.
+    const vars = quiet ? { BROWSER : "none" } : {};
+    const pid  = server
+        ? startDetached(server.command, server.args, server.dir, server.pathPrefix, log, vars)
+        : startDetached("npm", [ "run", "start" ], target, "", log, vars);
 
     markStarting(target, pid);
     startDetached(SELF, [ "await-start", target ], HOME);
