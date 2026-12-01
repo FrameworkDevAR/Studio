@@ -168,10 +168,11 @@ function renderRunningServers(servers, { stopping }) {
     for (const server of servers) {
         if (server.pid) {
             runningServer({
-                name : server.name,
-                pid  : server.pid,
-                url  : urlOf(server),
-                dir  : server.dir,
+                name      : server.name,
+                pid       : server.pid,
+                target    : server.id,
+                url       : urlOf(server),
+                dir       : server.dir,
                 stopping  : stopping.has(server.pid),
                 hotReload : server.hotReload,
             });
@@ -242,13 +243,15 @@ function renderProjects(state) {
             }
 
             runningServer({
-                name : server.app,
-                pid  : server.pid,
+                name     : server.app,
+                pid      : server.pid,
+                // Quoted, as a folder may hold spaces.
+                target   : `"${server.dir}"`,
                 // A Node app that is not Vite, like a socket server, has no page
-                url  : port && server.isVite !== false
+                url      : port && server.isVite !== false
                     ? `${schemeOf(server.dir)}://${hostOf(server.dir)}:${port}/`
                     : null,
-                dir  : server.dir,
+                dir      : server.dir,
                 stopping : stopping.has(server.pid),
             });
         }
@@ -382,16 +385,16 @@ function failedItem(name, reason, target, start) {
 }
 
 /**
- * A running server row: Open (reusing the tab), a terminal, then Stop. A `flutter run`
- * has no terminal to press r or R in, so it gets Reload and Restart, sending it the
- * signals that do the same.
+ * A running server row: Open (reusing the tab), a terminal, then Restart and Stop. A
+ * `flutter run` has no terminal to press r or R in, so it gets Reload and Restart instead,
+ * sending it the signals that do the same: its hot restart already starts the app over.
  * @param {{
- *     name: string, url: string, pid: string, dir: string, stopping: boolean,
- *     hotReload?: boolean,
+ *     name: string, url: string, pid: string, target: string, dir: string,
+ *     stopping: boolean, hotReload?: boolean,
  * }} server
  * @returns {void}
  */
-function runningServer({ name, url, pid, dir, stopping, hotReload = false }) {
+function runningServer({ name, url, pid, target, dir, stopping, hotReload = false }) {
     // Mid shutdown there is nothing left to open or stop.
     if (stopping) {
         item(`🟡 ${name} — stopping…`, { color : GREY });
@@ -410,8 +413,11 @@ function runningServer({ name, url, pid, dir, stopping, hotReload = false }) {
         separator(1);
         subItem("Reload", onClick("reload-proc", pid, { refresh : false }));
         subItem("Restart", onClick("restart-proc", pid, { refresh : false }));
+        separator(1);
+    } else {
+        separator(1);
+        subItem("Restart", onClick("restart", target));
     }
-    separator(1);
     subItem("Stop", onClick("stop-proc", pid));
 }
 

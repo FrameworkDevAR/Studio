@@ -75,16 +75,13 @@ function runAction(action, argument) {
     case "restart-proc": sh(`kill -USR2 ${argument}`); break;
 
     case "await-stop":
-        for (let attempt = 0; attempt < 60; attempt++) {
-            if (sh(`ps -p ${argument} -o pid=`) === "") {
-                break;
-            }
-            sleep(250);
-        }
-
+        waitForExit(argument);
         fs.rmSync(`${STOPPING_FLAG}${argument}`, { force : true });
         refreshMenu();
         break;
+
+    // A running app, by its folder, or server, by its id, stopped and started again.
+    case "restart":      restart(argument); break;
 
     case "stop-vite":
         for (const pid of sh(`pgrep -f "node .*/\\.bin/vite"`).split("\n").filter(Boolean)) {
@@ -255,6 +252,63 @@ function startAsked(targets, quiet = false) {
         }
     }
     refreshMenu();
+}
+
+/**
+ * Stops a running app, by its folder, or server, by its id, and starts it again once it is
+ * gone. Quietly: the tab it had reconnects by itself, and a second one would only be in the
+ * way. When it does not stop it is left alone, and when something takes its port meanwhile
+ * the start asks, as the menu's do.
+ * @param {string} target
+ * @returns {void}
+ */
+function restart(target) {
+    const pid = runningPidOf(target);
+    if (!pid) {
+        return;
+    }
+
+    fs.writeFileSync(`${STOPPING_FLAG}${pid}`, "restarting…");
+    sh(`kill -TERM ${pid}`);
+    refreshMenu();
+
+    const gone = waitForExit(pid);
+    fs.rmSync(`${STOPPING_FLAG}${pid}`, { force : true });
+    if (gone) {
+        startAsked([ target ], true);
+    }
+    refreshMenu();
+}
+
+/**
+ * The pid of a running app, by its folder, or server, by its id, or "" when it is not.
+ * @param {string} target
+ * @returns {string}
+ */
+function runningPidOf(target) {
+    const portByPid = readListeningPorts();
+    if (EXTRA_SERVERS.some((one) => one.id === target)) {
+        const server = readExtraServers(portByPid).find((one) => one.id === target);
+        return server?.pid ? String(server.pid) : "";
+    }
+
+    const app = readAppServers(portByPid).find((server) => server.dir === target);
+    return app ? String(app.pid) : "";
+}
+
+/**
+ * Waits up to 15s for a process to quit.
+ * @param {string} pid
+ * @returns {boolean} whether it did
+ */
+function waitForExit(pid) {
+    for (let attempt = 0; attempt < 60; attempt++) {
+        if (sh(`ps -p ${pid} -o pid=`) === "") {
+            return true;
+        }
+        sleep(250);
+    }
+    return false;
 }
 
 /**

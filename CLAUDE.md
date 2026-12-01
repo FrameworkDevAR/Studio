@@ -106,9 +106,9 @@ the apps and servers of each project. See the README.
   else.
 - Both scripts start with `#!/usr/bin/env node`; SwiftBar finds node through a link in
   `/usr/local/bin`. Never put an absolute path to node in them. Starting and stopping go
-  through the plugin's own actions: the menu's `start-app`, `start-extra`, `start-extras`
-  and `stop-proc`, and Studio's `start` and `replace`, with `-quiet` ones for a project's
-  start all, which open no pages. A start never takes a port from what holds it without
+  through the plugin's own actions: the menu's `start-app`, `start-extra`, `start-extras`,
+  `stop-proc` and `restart`, and Studio's `start` and `replace`, with `-quiet` ones for a
+  project's start all, which open no pages. A start never takes a port from what holds it without
   asking: the menu asks in a dialog, Studio in its page.
 - Never check sites by requesting them: the requests fill the Apache log with noise
   (folder listings log AH01630, some apps log PHP warnings). Apache sites are listed,
