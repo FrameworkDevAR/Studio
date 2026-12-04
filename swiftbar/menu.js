@@ -65,8 +65,8 @@ function renderTitle({ apacheWorkers, mysqlUp, servers, extras, stackBusy, updat
 }
 
 /**
- * The WireGuard tunnels, then Apache, MariaDB and Redis, plus PHP and phpMyAdmin, which run
- * inside Apache.
+ * The WireGuard tunnels, then Apache, MariaDB with phpMyAdmin under it, PHP, which runs
+ * inside Apache, and Redis.
  * @param {MenuState} state
  * @returns {void}
  */
@@ -96,19 +96,19 @@ function renderServices({ apacheWorkers, mysqlUp, redisUp, stackBusy, versions, 
         stop    : "stop-mysql",
     });
 
+    // phpMyAdmin is a site of Apache's, but it is how MariaDB is browsed, so it goes under
+    // it. It needs both up, and is greyed out without them.
+    separator(1);
+    subItem(
+        `Open phpMyAdmin (${versions.phpmyadmin})`,
+        opensPhpMyAdmin(apacheWorkers, mysqlUp),
+    );
+
     // Live whenever Apache is, being its module.
     item(`${apacheWorkers ? "🟢" : "🔴"} PHP (${versions.php})`, {
         color : apacheWorkers ? GREEN : RED,
     });
     subItem("Edit php.ini", opensFile(PHP_INI));
-
-    // It needs both Apache and MariaDB, so it is only green with both up.
-    const adminUp = apacheWorkers > 0 && mysqlUp;
-    item(`${adminUp ? "🟢" : "🔴"} phpMyAdmin (${versions.phpmyadmin})`, {
-        ...opensPhpMyAdmin(apacheWorkers, mysqlUp),
-        color : adminUp ? GREEN : RED,
-    });
-    subItem("Open", opensPhpMyAdmin(apacheWorkers, mysqlUp));
 
     service({
         label   : "Redis",
