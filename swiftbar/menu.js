@@ -123,7 +123,8 @@ function renderServices({ apacheWorkers, mysqlUp, redisUp, stackBusy, versions }
 }
 
 /**
- * A project with servers of its own: the running ones, then the idle ones under Start….
+ * A project with servers of its own: the running ones, then the idle ones under Start…, or
+ * Start / Stop… when some run.
  * @param {import("./apps.js").Project} project
  * @param {MenuState} state
  * @returns {void}
@@ -137,13 +138,11 @@ function renderServers(project, state) {
     item(running.length ? `${title} — ${running.length} running` : title, { size : 13 });
     renderRunningServers(servers, state);
 
-    const idle = servers.filter((server) => !server.pid && !server.starting && !server.failed);
-    if (idle.length) {
-        item("Start…", { color : GREY });
-        startAllItem(idle.length, onClick("start-extras", `"${title}"`));
-        for (const server of idle) {
-            subItem(server.name, onClick("start-extra", server.id));
-        }
+    const idle  = servers.filter((server) => !server.pid && !server.starting && !server.failed);
+    const stops = stopsOf(running.map((server) => server.pid), state);
+    startStopItem(idle.length > 0, idle.length, onClick("start-extras", `"${title}"`), stops);
+    for (const server of idle) {
+        subItem(server.name, onClick("start-extra", server.id));
     }
 }
 
@@ -185,7 +184,8 @@ function renderRunningServers(servers, { stopping }) {
 }
 
 /**
- * A section per project: its running apps, then the idle ones under Start….
+ * A section per project: its running apps, then the idle ones under Start…, or Start / Stop…
+ * when some run.
  * Rows name only the app.
  * @param {MenuState} state
  * @returns {void}
@@ -266,17 +266,17 @@ function renderProjects(state) {
 
         renderRunningServers(extras, state);
 
-        if (!idle.length && !extrasIdle.length) {
-            continue;
-        }
-
-        item("Start…", { color : GREY });
-        if (idle.length) {
-            startAllItem(
-                idle.length,
-                onClick("start-apps", `"${idle.map((app) => app.dir).join(":")}"`),
-            );
-        }
+        const stops = stopsOf([
+            ...running.filter((server) => !starts[server.dir]?.starting)
+                .map((server) => server.pid),
+            ...extras.filter((server) => server.pid).map((server) => server.pid),
+        ], state);
+        startStopItem(
+            idle.length + extrasIdle.length > 0,
+            idle.length,
+            onClick("start-apps", `"${idle.map((app) => app.dir).join(":")}"`),
+            stops,
+        );
 
         for (const app of idle) {
             subItem(app.app, onClick("start-app", `"${app.dir}"`));
@@ -294,17 +294,48 @@ function renderProjects(state) {
 }
 
 /**
- * Start all, atop a Start… submenu with two or more entries.
- * @param {number} count
- * @param {MenuParams} action
+ * The row under a project's running apps and servers. With some left to start, it is the
+ * Start… submenu the idle ones go under, with Start all atop when two or more are idle.
+ * When two or more of the project run, Stop all goes in it too, as Start / Stop…, so a
+ * project half started keeps one row for both; with nothing left to start, Stop all stands
+ * alone.
+ * @param {boolean} open whether anything is left to start
+ * @param {number} count how many Start all starts
+ * @param {MenuParams} startAll
+ * @param {string[]} stops the pids Stop all stops, from stopsOf
  * @returns {void}
  */
-function startAllItem(count, action) {
-    if (count < 2) {
+function startStopItem(open, count, startAll, stops) {
+    const stopAll = onClick("stop-procs", stops.join(":"));
+    if (!open) {
+        if (stops.length) {
+            item(`🛑 Stop all (${stops.length})`, stopAll);
+        }
         return;
     }
-    subItem(`🚀 Start all (${count})`, action);
-    separator(1);
+
+    item(stops.length ? "Start / Stop…" : "Start…", { color : GREY });
+    if (count >= 2) {
+        subItem(`🚀 Start all (${count})`, startAll);
+    }
+    if (stops.length) {
+        subItem(`🛑 Stop all (${stops.length})`, stopAll);
+    }
+    if (count >= 2 || stops.length) {
+        separator(1);
+    }
+}
+
+/**
+ * The pids a project's Stop all stops: its running apps and servers, less those already
+ * stopping. None when fewer than two run, as each has its own Stop.
+ * @param {string[]} pids
+ * @param {MenuState} state
+ * @returns {string[]}
+ */
+function stopsOf(pids, { stopping }) {
+    const live = pids.filter((pid) => !stopping.has(pid));
+    return pids.length < 2 ? [] : live;
 }
 
 /**

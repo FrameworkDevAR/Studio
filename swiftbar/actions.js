@@ -63,11 +63,13 @@ function runAction(action, argument) {
         refreshMenu();
         break;
 
-    // Flag the pid as stopping; a detached copy clears it once it is gone.
-    case "stop-proc":
-        fs.writeFileSync(`${STOPPING_FLAG}${argument}`, "stopping…");
-        sh(`kill -TERM ${argument}`);
-        startDetached(SELF, [ "await-stop", argument ], HOME);
+    case "stop-proc":    stopProc(argument); break;
+
+    // Every running app and server of a project, their pids joined by colons.
+    case "stop-procs":
+        for (const pid of argument.split(":").filter(Boolean)) {
+            stopProc(pid);
+        }
         break;
 
     // A flutter run's hot reload and hot restart, its r and R.
@@ -252,6 +254,18 @@ function startAsked(targets, quiet = false) {
         }
     }
     refreshMenu();
+}
+
+/**
+ * Stops a process, flagged as stopping meanwhile; a detached copy clears the flag once it
+ * is gone, so the menu is not blocked.
+ * @param {string} pid
+ * @returns {void}
+ */
+function stopProc(pid) {
+    fs.writeFileSync(`${STOPPING_FLAG}${pid}`, "stopping…");
+    sh(`kill -TERM ${pid}`);
+    startDetached(SELF, [ "await-stop", pid ], HOME);
 }
 
 /**
