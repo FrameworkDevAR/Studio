@@ -38,6 +38,10 @@ function runAction(action, argument) {
     case "start-redis":  sh(`${BREW} services start redis`);    break;
     case "stop-redis":   sh(`${BREW} services stop redis`);     break;
 
+    // A WireGuard tunnel, by its config file. wg-quick needs root, and sudo asks for Touch ID.
+    case "start-vpn":    sh(`sudo wg-quick up "${argument}"`);   break;
+    case "stop-vpn":     sh(`sudo wg-quick down "${argument}"`); break;
+
     // Apache and MariaDB. Redis is not always wanted, so only stop all takes it.
     case "start-all":
         fs.writeFileSync(STACK_FLAG, "Starting…");

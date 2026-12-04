@@ -65,12 +65,17 @@ function renderTitle({ apacheWorkers, mysqlUp, servers, extras, stackBusy, updat
 }
 
 /**
- * Apache, MariaDB and Redis, plus PHP and phpMyAdmin, which run inside Apache.
+ * The WireGuard tunnels, then Apache, MariaDB and Redis, plus PHP and phpMyAdmin, which run
+ * inside Apache.
  * @param {MenuState} state
  * @returns {void}
  */
-function renderServices({ apacheWorkers, mysqlUp, redisUp, stackBusy, versions }) {
+function renderServices({ apacheWorkers, mysqlUp, redisUp, stackBusy, versions, tunnels }) {
     item("Services", { size : 13 });
+
+    for (const tunnel of tunnels) {
+        tunnelRow(tunnel);
+    }
 
     service({
         label   : "Apache",
@@ -386,6 +391,19 @@ function service({ label, version, up, detail = "", start, stop }) {
     const suffix = up && detail ? ` — ${detail}` : "";
     item(`${up ? "🟢" : "🔴"} ${label} (${version})${suffix}`, { color : up ? GREEN : RED });
     subItem(up ? `Stop ${label}` : `Start ${label}`, onClick(up ? stop : start));
+}
+
+/**
+ * A WireGuard tunnel's row, with the networks it routes and its start or stop entry. Both
+ * run wg-quick as root, which asks for Touch ID.
+ * @param {import("./state.js").Tunnel} tunnel
+ * @returns {void}
+ */
+function tunnelRow({ name, conf, routes, up }) {
+    const suffix = routes ? ` — ${routes}` : "";
+    const action = up ? "stop-vpn" : "start-vpn";
+    item(`${up ? "🟢" : "🔴"} VPN (${name})${suffix}`, { color : up ? GREEN : RED });
+    subItem(up ? `Stop ${name}` : `Start ${name}`, onClick(action, `"${conf}"`));
 }
 
 /**

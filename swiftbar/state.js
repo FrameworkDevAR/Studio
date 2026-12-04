@@ -5,7 +5,7 @@ import fs from "node:fs";
 import path from "node:path";
 
 import {
-    sh, HTTPD, versionOf, STACK_FLAG, EXTRA_SERVERS, STOPPING_FLAG
+    sh, HTTPD, versionOf, STACK_FLAG, EXTRA_SERVERS, STOPPING_FLAG, WIREGUARD, WIREGUARD_RUN
 } from "./config.js";
 import { isRunning, filesIn, readFlag } from "./helpers.js";
 import { appInfo, byProjectThenApp, appRoots, appDirsOf } from "./apps.js";
@@ -30,6 +30,11 @@ import { readStart } from "./starts.js";
  */
 
 /**
+ * A WireGuard tunnel: its name, its config file, the networks it routes and whether it is up.
+ * @typedef {{ name: string, conf: string, routes: string, up: boolean }} Tunnel
+ */
+
+/**
  * What the menu shows: the services, the running apps and servers, and what is busy.
  * @typedef {{
  *     apacheWorkers: number, mysqlUp: boolean, redisUp: boolean,
@@ -38,7 +43,7 @@ import { readStart } from "./starts.js";
  *     },
  *     servers: AppServer[], extras: ExtraServer[], stackBusy: string,
  *     stopping: Set<string>, portByPid: Object<string, string>, updates: number,
- *     starts: Object<string, import("./starts.js").Start>,
+ *     starts: Object<string, import("./starts.js").Start>, tunnels: Tunnel[],
  * }} MenuState
  */
 
@@ -71,6 +76,7 @@ function readState() {
         updates       : countUpdates(),
         starts        : Object.fromEntries(appRoots().flatMap(appDirsOf)
             .map((dir) => [ dir, readStart(dir) ])),
+        tunnels       : readTunnels(),
         portByPid,
     };
 }
@@ -231,6 +237,39 @@ function readAppServers(portByPid) {
     return [ ...vite, ...others.values() ].sort(byProjectThenApp);
 }
 
+/**
+ * The WireGuard tunnels of this Mac, from their config files.
+ * @returns {Tunnel[]}
+ */
+function readTunnels() {
+    let files = [];
+    try {
+        files = fs.readdirSync(WIREGUARD).filter((file) => file.endsWith(".conf")).sort();
+    } catch {
+        return [];
+    }
+
+    // `wg show` needs root, so a tunnel is up while wg-quick keeps its name file, which only
+    // root can read but anyone can see.
+    return files.map((file) => {
+        const conf = path.join(WIREGUARD, file);
+        const name = path.basename(file, ".conf");
+        let text   = "";
+        try {
+            text = fs.readFileSync(conf, "utf8");
+        } catch {
+            text = "";
+        }
+
+        return {
+            name,
+            conf,
+            routes : text.match(/^\s*AllowedIPs\s*=\s*(.+)$/m)?.[1].trim() || "",
+            up     : fs.existsSync(path.join(WIREGUARD_RUN, `${name}.name`)),
+        };
+    });
+}
+
 
 
 // The public API
@@ -242,4 +281,5 @@ export {
     readListeningPorts,
     readAppServers,
     readStoppingPids,
+    readTunnels,
 };

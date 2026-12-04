@@ -100,6 +100,11 @@ const PATH = `${path.dirname(process.execPath)}:${PATHS.homebrew}/bin:${
     PATHS.homebrew
 }/sbin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin`;
 
+// The WireGuard tunnels: a .conf each in Homebrew's folder, and the files wg-quick
+// keeps while one is up.
+const WIREGUARD     = path.join(PATHS.homebrew, "etc", "wireguard");
+const WIREGUARD_RUN = "/var/run/wireguard";
+
 const GREEN = "#4caf50";
 const RED   = "#e57373";
 const GREY  = "#888888";
@@ -196,4 +201,6 @@ export {
     STUDIO,
     BROWSER,
     PATH,
+    WIREGUARD,
+    WIREGUARD_RUN,
 };
