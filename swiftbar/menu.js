@@ -454,7 +454,10 @@ function runningServer({ name, url, pid, target, dir, stopping, hotReload = fals
         item(`🟢 ${name}`, onClick("open-url", url, { refresh : false }));
         subItem("Open", onClick("open-url", url, { refresh : false }));
     } else {
-        item(`🟢 ${name}`);
+        // An item without an action is disabled, and so is its submenu, so a server without
+        // a page opens its log instead
+        item(`🟢 ${name}`, opensLog(logOf(dir)));
+        subItem("Show the log", opensLog(logOf(dir)));
     }
 
     subItem("Open in Terminal", opensTerminal(dir));
