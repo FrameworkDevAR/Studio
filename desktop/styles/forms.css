@@ -359,6 +359,24 @@ a.pkg-text:hover .pkg-scope { color: inherit; }
 #node-filter, #php-ext-filter, #db-filter, #user-filter { flex: none; width: 240px; }
 .pkg-none { padding: 24px 2px; color: var(--muted); }
 .pkg-latest { margin-left: 6px; color: var(--amber); font-weight: 600; }
+
+/* A step of moving a held package, numbered, in the dialog that asks first. */
+.pkg.move-step { gap: 12px; }
+.move-step i {
+    flex: none;
+    display: grid;
+    place-items: center;
+    width: 20px;
+    height: 20px;
+    border-radius: 50%;
+    color: var(--accent);
+    background: color-mix(in srgb, var(--accent) 16%, var(--field));
+    font-size: 11px;
+    font-style: normal;
+    font-weight: 700;
+}
+.move-step .pkg-name { color: var(--strong); }
+.move-step .pkg-version { color: var(--muted); }
 .pkg.outdated .pkg-version { color: var(--text); }
 #node-outdated b, #pecl-outdated b {
     margin-right: 8px;

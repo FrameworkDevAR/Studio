@@ -429,6 +429,17 @@ async function uninstallPackage(name) {
 }
 
 /**
+ * The service a package's update restarts when it runs, by the package, with its name, as the
+ * server's: PHP is Apache's module, so Apache.
+ */
+const RESTARTS = {
+    httpd   : [ "httpd", "Apache" ],
+    php     : [ "httpd", "Apache" ],
+    mariadb : [ "mariadb", "MariaDB" ],
+    redis   : [ "redis", "Redis" ],
+};
+
+/**
  * What can be updated in the update dialog: npm's global packages, the extensions pecl
  * installed, or the stack's own packages from Homebrew. Each says what it calls one, the action
  * that updates some, what of it is installed, which page to redraw, the tool that does it, and
@@ -562,7 +573,9 @@ async function confirmUpdateAll(kind = "npm", picked = []) {
 
 /**
  * Asks before updating a package of the stack the config's range holds, as PHP to a new minor
- * version, which changes its range in the config to take it; the dialog then follows it.
+ * version, which changes its range in the config to take it; the dialog then follows it. It
+ * says in a line why the config changes, then shows each step with its before and after, in
+ * plain versions: the ranges' ~ is the config's own notation.
  * @param {string} name
  * @returns {Promise<void>}
  */
@@ -572,13 +585,26 @@ async function confirmMove(name) {
         return;
     }
 
-    const php  = name === "php" ? phpMoveText() : "";
+    const from  = plainRange(pkg.range);
+    const to    = plainRange(pkg.next);
+    const steps = [
+        stepOf("Change the config", from, to),
+        stepOf(`Update ${pkg.label}`, pkg.version.replace(/_\d+$/, ""), pkg.latest),
+        ...(name === "php" ? phpMoveSteps(to) : []),
+    ];
+
+    // Only a running service is restarted, as the server does.
+    const service = RESTARTS[name];
+    if (service && state.services[service[0]]?.running) {
+        steps.push(stepOf(`Restart ${service[1]}`));
+    }
+
     const sure = await ask({
         title  : `Update ${pkg.label} to ${pkg.latest}`,
-        text   : `The config keeps ${pkg.label} at ${pkg.range}. This sets it to ${pkg.next}, then
-            updates ${pkg.label} from ${pkg.version} and restarts the running services it
-            changes.${php}`,
-        ok     : "Update",
+        text   : `Your config keeps ${pkg.label} on ${from}. This moves it to ${to}.`,
+        body   : steps.map((step, index) => step.replace("<i></i>", `<i>${index + 1}</i>`))
+            .join(""),
+        ok     : `Update to ${pkg.latest}`,
         closeX : true,
         stay   : true,
     });
@@ -589,22 +615,53 @@ async function confirmMove(name) {
 }
 
 /**
- * What else moving PHP to a new minor version does: its settings move to the new version's
- * folder, and its pecl extensions, built for the old one, are built again, by name.
+ * A range of the config as a version to read: ~13.0 is 13.0.
+ * @param {string} range
  * @returns {string}
  */
-function phpMoveText() {
-    const names = [ ...state.php.extensions, ...state.php.missing ]
-        .filter((ext) => ext.pecl).map((ext) => ext.name);
-    if (!names.length) {
-        return " PHP's settings move over.";
+function plainRange(range) {
+    return range.replace(/^[~^]/, "");
+}
+
+/**
+ * A step of a move, as a row: its number, filled in after, what it does, and what it changes
+ * from and to, or a note, when it has any.
+ * @param {string} label
+ * @param {string=} from
+ * @param {string=} to a note in place of the versions, without from
+ * @returns {string}
+ */
+function stepOf(label, from = "", to = "") {
+    let after = "";
+    if (from) {
+        after = `${esc(from)}<span class="pkg-latest">→ ${esc(to)}</span>`;
+    } else if (to) {
+        after = esc(to);
     }
 
-    const list = names.length > 1
-        ? `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`
-        : names[0];
-    return ` PHP's settings move over, and ${list} ${names.length > 1 ? "are" : "is"} built
-        again for it, which takes a minute each.`;
+    return `
+        <div class="pkg move-step"><i></i><span class="pkg-name">${esc(label)}</span><span
+            class="pkg-version">${after}</span></div>`;
+}
+
+/**
+ * What else moving PHP to a new minor version does, as steps: its settings move to the new
+ * version's folder, and its pecl extensions, built for the old one, are built again.
+ * @param {string} version the new one, as 8.6
+ * @returns {string[]}
+ */
+function phpMoveSteps(version) {
+    const names = [ ...state.php.extensions, ...state.php.missing ]
+        .filter((ext) => ext.pecl).map((ext) => ext.name);
+    const steps = [ stepOf(`Copy PHP's settings to ${version}`) ];
+
+    if (names.length) {
+        const list = names.length > 1
+            ? `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`
+            : names[0];
+        steps.push(stepOf(`Rebuild ${list}`, "", "about a minute each"));
+    }
+    return steps;
 }
 
 /**
