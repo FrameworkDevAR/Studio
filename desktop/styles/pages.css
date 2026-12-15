@@ -97,43 +97,90 @@
 .status-pill.off { color: var(--red);   background: var(--red-bg); }
 
 /*
- * The stack's updates, under the tiles: how many, each with its versions, and the button that
- * updates them. A tile shows its new version too, after its own.
+ * The stack's updates, under the tiles, as the Updates tab's card: a badge in its tone, the
+ * title over a pill per package, and the button. A tile shows its new version too.
  */
 .updates {
     flex: none;
     display: flex;
     align-items: center;
-    gap: 12px;
+    gap: 14px;
     margin-bottom: 18px;
-    padding: 10px 12px 10px 16px;
-    border: 1px solid color-mix(in srgb, var(--amber) 30%, var(--border));
+    padding: 14px 16px;
+    border: 1px solid color-mix(in srgb, var(--tone) 28%, var(--border));
     border-radius: 14px;
-    background: color-mix(in srgb, var(--amber) 7%, var(--panel));
+    background:
+        radial-gradient(120% 160% at 0% 0%, color-mix(in srgb, var(--tone) 12%, var(--panel)),
+            var(--panel) 60%);
     font-size: 13px;
 }
 .updates[hidden] { display: none; }
-.updates .dot { flex: none; }
-.dot.update { background: var(--amber); box-shadow: 0 0 0 3px var(--amber-bg); }
-.updates-text {
-    flex: 1;
-    min-width: 0;
-    display: flex;
-    flex-wrap: wrap;
-    gap: 4px 16px;
+.updates > .button, .updates > button { flex: none; }
+.updates-body { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 8px; }
+.updates-title {
+    color: var(--strong);
+    font-family: var(--serif);
+    font-size: 15px;
+    font-weight: 600;
 }
-.updates-text b { color: var(--amber); font-weight: 600; }
-.updates-one { white-space: nowrap; }
+.updates-title small {
+    margin-left: 6px;
+    color: var(--muted);
+    font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif;
+    font-size: 12.5px;
+    font-weight: 500;
+}
+.updates-pills { display: flex; flex-wrap: wrap; gap: 6px; }
+.updates-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 4px 12px;
+    border: 1px solid var(--border);
+    border-radius: 999px;
+    background: var(--field);
+    white-space: nowrap;
+}
+.updates-pill b { color: var(--strong); font-weight: 600; }
+.updates-new { color: var(--tone); font-weight: 600; }
+.updates-pill .i { width: 12px; height: 12px; color: var(--amber); }
+.updates-pill.held { padding-right: 4px; border-style: dashed; }
+.updates-pill.held .updates-new { color: var(--amber); }
+
+/* While an update runs, the badge turns, and each pill shows where its package stands. */
+.updates-loader {
+    width: 18px;
+    height: 18px;
+    border: 2px solid color-mix(in srgb, var(--tone) 25%, transparent);
+    border-top-color: var(--tone);
+    border-radius: 50%;
+    animation: spin .8s linear infinite;
+}
+.updates-pill.waiting { opacity: .6; }
+.updates-pill.done {
+    border-color: color-mix(in srgb, var(--green) 40%, var(--border));
+    background: color-mix(in srgb, var(--green) 10%, var(--field));
+}
+.updates-pill.done .updates-new { color: var(--green); }
+.updates-pill.failed {
+    border-color: color-mix(in srgb, var(--red) 45%, var(--border));
+    background: color-mix(in srgb, var(--red) 10%, var(--field));
+}
+.updates-pill.failed .updates-new { color: var(--red); }
+/* A held pill's button, round as its pill, in the accent as the card's other buttons. */
 .updates-move {
-    padding: 0;
+    margin-left: 4px;
+    padding: 2px 10px;
     border: 0;
-    background: none;
+    border-radius: 999px;
     color: var(--accent);
+    background: color-mix(in srgb, var(--accent) 16%, var(--field));
     font: inherit;
+    font-size: 12px;
     font-weight: 600;
     cursor: pointer;
 }
-.updates-move:hover { text-decoration: underline; }
+.updates-move:hover { background: color-mix(in srgb, var(--accent) 26%, var(--field)); }
 .tile-newer { display: block; color: var(--amber); font-weight: 600; }
 
 /* The new version by a page's title, as its status pill is: a click opens its update. */

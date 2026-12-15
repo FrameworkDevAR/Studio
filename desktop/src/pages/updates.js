@@ -3,7 +3,7 @@
 // each one's new version by its own on its page. Those the ranges hold are on the line too,
 // each with a button that moves its range and updates it.
 
-import { esc } from "../core/helpers.js";
+import { esc, icon } from "../core/helpers.js";
 import { state } from "../core/state.js";
 
 
@@ -31,9 +31,36 @@ const PAGES = {
  * @typedef {StackUpdate & { range: string, next: string }} HeldUpdate
  */
 
+/**
+ * An update as the update dialog follows it: each package with its versions and where it
+ * stands, waiting, running, done or failed, and the same for the whole.
+ * @typedef {{
+ *     kind: string, noun: string, state: string,
+ *     items: {
+ *         name: string, label: string, from: string, to: string, state: string,
+ *         error: string,
+ *     }[],
+ * }} UpdateJob
+ */
+
 
 
 // --------------------------------------------------------------- updates ---
+
+// The stack's update the dialog runs, which the line shows while it goes, so that it does not
+// still offer what is being updated. The dialog changes it in place as it goes.
+/** @type {UpdateJob | null} */
+let job = null;
+
+/**
+ * Follows an update of the stack on the Overview's line, from the dialog that runs it.
+ * @param {UpdateJob} value
+ * @returns {void}
+ */
+function setUpdateJob(value) {
+    job = value;
+    renderUpdates();
+}
 
 /**
  * Draws the updates: the Overview's line, and the new version by each page's own.
@@ -48,47 +75,114 @@ function renderUpdates() {
 }
 
 /**
- * The Overview's line: how many updates are out and of what, with the button that updates
- * them, then those the config's ranges hold, each with its own; nothing when there are none.
+ * The Overview's card: how many updates are out, each as a pill with its versions, and the
+ * button that updates them, then those the config's ranges hold, each with the button that
+ * moves its range; nothing when there are none. It takes the tone of the Updates tab's card:
+ * blue with updates, amber with only held ones.
  * @param {StackUpdate[]} packages
  * @param {HeldUpdate[]} held
  * @returns {void}
  */
 function renderLine(packages, held) {
     const line = document.getElementById("updates");
+    if (job && (job.state === "waiting" || job.state === "running")) {
+        renderRunning(line, job);
+        return;
+    }
+
     line.hidden = !packages.length && !held.length;
     if (line.hidden) {
         return;
     }
 
-    let count = `${packages.length} updates are out`;
+    let title = `${packages.length} updates are out`;
     if (!packages.length) {
-        count = "Held by the config";
+        title = held.length === 1 ? "An update is held" : `${held.length} updates are held`;
     } else if (packages.length === 1) {
-        count = "An update is out";
+        title = "An update is out";
     }
 
-    line.innerHTML = `
-        <i class="dot update"></i>
-        <span class="updates-text"><b>${count}</b>${packages.map((pkg) => `
-            <span class="updates-one">${esc(pkg.label)} <span class="muted">${esc(pkg.version)}
-                →</span> ${esc(pkg.latest)}</span>`).join("")}${held.map(heldOf).join("")}</span>
-        ${packages.length ? "<button class=\"small\" data-brew-update-all>Update…</button>" : ""}
-    `;
+    const button = packages.length
+        ? `<button class="small" data-brew-update-all>${icon("up")}Update…</button>` : "";
+    line.className = `updates ${packages.length ? "tone-blue" : "tone-yellow"}`;
+    line.innerHTML = cardOf(packages.length ? "up" : "lock", title, [
+        ...packages.map((pkg) => pillOf("", pkg.label, pkg.version, pkg.latest)),
+        ...held.map(heldOf),
+    ], button);
 }
 
 /**
- * An update the config's range holds, on the Overview's line, with the button that moves its
- * range to take it and updates it.
+ * The Overview's card while an update of the stack runs: a loader, how many are done, each
+ * package as it stands, and the button that opens the dialog again, as closing it leaves it
+ * going.
+ * @param {HTMLElement} line
+ * @param {UpdateJob} running
+ * @returns {void}
+ */
+function renderRunning(line, running) {
+    const { items } = running;
+    const done      = items.filter((item) => item.state === "done").length;
+    const what      = items.length === 1 ? items[0].label : `${items.length} packages`;
+    const title     = `Updating ${what}… <small>${done} of ${items.length} done</small>`;
+
+    line.hidden    = false;
+    line.className = "updates tone-blue busy";
+    line.innerHTML = cardOf("", title, items.map((item) => pillOf(
+        item.state, item.label, item.from.replace(/\+.*/, ""), item.to,
+    )), "<button class=\"small ghost\" data-brew-update-all>Show progress</button>");
+}
+
+/**
+ * The card's parts: its badge, a loader when it has no icon, its title over its pills, and
+ * its button.
+ * @param {string} badge the icon, or "" for the loader
+ * @param {string} title HTML, escaped already
+ * @param {string[]} pills
+ * @param {string} button
+ * @returns {string}
+ */
+function cardOf(badge, title, pills, button) {
+    return `
+        <span class="upd-badge">${badge ? icon(badge) : "<i class=\"updates-loader\"></i>"}</span>
+        <div class="updates-body">
+            <b class="updates-title">${title}</b>
+            <div class="updates-pills">${pills.join("")}</div>
+        </div>
+        ${button}`;
+}
+
+/**
+ * A package as a pill: its name, the version it has and the one it goes to, in the card's
+ * tone. In a running update, its state colors it: faint while it waits, green once done, red
+ * when it failed.
+ * @param {string} state
+ * @param {string} label
+ * @param {string} from
+ * @param {string} to
+ * @returns {string}
+ */
+function pillOf(state, label, from, to) {
+    return `
+        <span class="updates-pill ${esc(state)}"><b>${esc(label)}</b> <span
+            class="muted">${esc(from)} →</span> <span class="updates-new">${esc(to)}</span></span>`;
+}
+
+/**
+ * An update the config's range holds, as a dashed pill with a lock: its name and versions, the
+ * one it has without Homebrew's revision, and an Update button, which moves the range to take
+ * it, asking first. The range that holds it is on hover, to keep the pill short.
  * @param {HeldUpdate} pkg
  * @returns {string}
  */
 function heldOf(pkg) {
+    const from = pkg.version.replace(/_\d+$/, "");
     return `
-        <span class="updates-one">${esc(pkg.label)} ${esc(pkg.latest)} <span class="muted">kept
-            at ${esc(pkg.range)}</span> <button class="updates-move"
-            data-brew-move="${esc(pkg.name)}" title="Set it to ${esc(pkg.next)} in the config, and
-            update ${esc(pkg.label)}">Move to ${esc(pkg.next)}…</button></span>`;
+        <span class="updates-pill held" title="${esc(pkg.label)} ${esc(from)} → ${esc(
+            pkg.latest)}, held by its range, ${esc(pkg.range)}">${icon("lock")}<b>${esc(
+            pkg.label)}</b> <span class="muted">${esc(from)} →</span> <span
+            class="updates-new">${esc(pkg.latest)}</span><button
+            class="updates-move" data-brew-move="${esc(pkg.name)}" title="Set its range to ${esc(
+                pkg.next)} in the config, and update ${esc(pkg.label)}">Update</button></span>`;
 }
 
 /**
@@ -131,5 +225,6 @@ function newerOf(name) {
 // The public API
 export {
     renderUpdates,
+    setUpdateJob,
     newerOf,
 };

@@ -4,7 +4,7 @@ import { api, refresh } from "../core/api.js";
 import { ask, esc, icon, markColumnEnds, packageRow, setLabel, toast } from "../core/helpers.js";
 import { state, updating } from "../core/state.js";
 import { renderPhp } from "./php.js";
-import { renderUpdates } from "./updates.js";
+import { renderUpdates, setUpdateJob } from "./updates.js";
 
 
 
@@ -646,6 +646,12 @@ async function updatePackages(names, kind = "npm") {
         })),
     };
 
+    // An update of the stack shows on the Overview's line too, in place of its updates.
+    const stack = kind === "brew" || kind === "move";
+    if (stack) {
+        setUpdateJob(updateJob);
+    }
+
     names.forEach((name) => updating.add(key(name)));
     showUpdateProgress();
     render();
@@ -658,6 +664,9 @@ async function updatePackages(names, kind = "npm") {
             }));
             updateJob.state = job.state;
             renderUpdateProgress();
+            if (stack) {
+                renderUpdates();
+            }
         });
     } finally {
         names.forEach((name) => updating.delete(key(name)));
