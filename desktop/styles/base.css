@@ -436,6 +436,22 @@ button.danger:hover {
 }
 button.danger-fill { background: var(--red); border-color: var(--red); color: #fff; }
 button:disabled { opacity: .5; cursor: progress; }
+/*
+ * A button waiting on its action: its icon turns into a loader, in its own color, and it fades
+ * less than a disabled one, as it is busy rather than off.
+ */
+button.busy:disabled { opacity: .85; }
+button.busy .i { display: none; }
+button.busy::before {
+    content: "";
+    flex: none;
+    width: 12px;
+    height: 12px;
+    border: 2px solid color-mix(in srgb, currentColor 30%, transparent);
+    border-top-color: currentColor;
+    border-radius: 50%;
+    animation: spin .8s linear infinite;
+}
 button.small, .button.small { padding: 3px 10px; font-size: 12.5px; }
 /* The icons' sprite: in the page for <use> to find, never shown itself. */
 .sprite { position: absolute; width: 0; height: 0; overflow: hidden; }

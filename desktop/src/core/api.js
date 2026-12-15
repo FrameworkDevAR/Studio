@@ -31,12 +31,14 @@ async function api(path, body) {
 /**
  * Runs an action, says how it went, and redraws with what changed.
  * @param {Object<string, *>} body
- * @param {(HTMLElement & { disabled?: boolean })=} button disabled while it runs
+ * @param {(HTMLElement & { disabled?: boolean })=} button disabled while it runs, its icon a
+ *     loader, as a restart takes some seconds
  * @returns {Promise<void>}
  */
 async function act(body, button) {
     if (button) {
         button.disabled = true;
+        button.classList.add("busy");
     }
 
     try {
@@ -47,6 +49,7 @@ async function act(body, button) {
     } finally {
         if (button) {
             button.disabled = false;
+            button.classList.remove("busy");
         }
         await refresh();
     }
