@@ -15,8 +15,8 @@ section.logs-view.active {
 
 /*
  * The Overview fits the window: its two panels take what is left under the
- * tiles, and the recent errors scroll inside theirs instead of the page. A
- * window too short for the shortcuts scrolls the page rather than overlap.
+ * tiles, and the recent errors and the running apps scroll inside theirs
+ * instead of the page. A window too short scrolls the page rather than overlap.
  */
 section[data-view="overview"].active {
     display: flex;
@@ -31,7 +31,7 @@ section[data-view="overview"] .grid-2 > .panel {
     min-height: 0;
     margin: 0;
 }
-section[data-view="overview"] .recent { flex: 1; min-height: 0; overflow: auto; }
+section[data-view="overview"] :is(.recent, .running) { flex: 1; min-height: 0; overflow: auto; }
 main:has(section.logs-view.active) { padding-bottom: 24px; }
 .log-wrap { position: relative; flex: 1; min-height: 0; display: flex; flex-direction: column; }
 .log {

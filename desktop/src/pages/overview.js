@@ -200,10 +200,6 @@ function renderOverview() {
             "yellow",
         ),
     ].join("");
-
-    /** @type {HTMLAnchorElement} */ (document.getElementById("shortcut-pma")).href =
-        state.phpmyadmin.url;
-    document.getElementById("php-ini-name").textContent = state.files.phpIni.split("/").pop();
 }
 
 /**

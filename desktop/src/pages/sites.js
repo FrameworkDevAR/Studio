@@ -372,6 +372,86 @@ function renderSites() {
     );
 
     renderVhosts();
+    renderRunning(groups);
+}
+
+/**
+ * The Overview's running apps, or those on their way up or down, a line each under their
+ * project, with the Sites page's Open and Stop.
+ * @param {SitesBlock[]} groups
+ * @returns {void}
+ */
+function renderRunning(groups) {
+    const blocks = groups.map((group, index) => {
+        const cards = group.cards.filter((card) => !card.site
+            && (card.running || card.starting || card.stopping));
+        if (!cards.length) {
+            return "";
+        }
+
+        const tone  = BLOCK_TONES[index % BLOCK_TONES.length];
+        const own   = state.icons.includes(group.project);
+        const badge = own
+            ? `<img src="/api/icon?project=${encodeURIComponent(group.project)}" alt="">`
+            : esc(monogramOf(group.title));
+        const up    = cards.filter((card) => card.running && !card.stopping).length;
+        const host  = group.project ? hostOf(group.project) : "";
+        return `
+            <div class="running-block tone-${tone}" style="${iconTone(group.project)}">
+                <div class="running-head">
+                    <span class="block-badge ${own ? "icon" : ""}">${badge}</span>
+                    <h3>${esc(group.title)}${host
+                        ? ` <small class="muted">${esc(host)}</small>` : ""}</h3>
+                    <span class="running-count">${up} running</span>
+                </div>
+                <div class="running-list">${cards.map((card) => runningRow(card, host))
+                    .join("")}</div>
+            </div>`;
+    }).join("");
+
+    document.getElementById("running-apps").innerHTML = blocks || `
+        <div class="running-none">
+            <span class="upd-badge">${icon("play")}</span>
+            <b>No apps running</b>
+            <span class="muted">Start a project's apps from <a href="/sites">Sites</a>.</span>
+        </div>`;
+}
+
+/**
+ * A running app on the Overview: its state, its name and where it answers, only its port when
+ * that is on the project's host, and Open and Stop, which show when it is pointed at.
+ * @param {SitesCard} card
+ * @param {string} host the project's, which its header shows
+ * @returns {string}
+ */
+function runningRow(card, host) {
+    let where = card.url ? card.url.replace(/^https?:\/\/|\/$/g, "") : "";
+    if (host && where.startsWith(`${host}:`)) {
+        where = where.slice(host.length);
+    }
+
+    let kind    = "on";
+    let status  = where ? `<a href="${esc(card.url)}" target="_blank" rel="noopener"
+        title="Open ${esc(card.url)}">${esc(where)}</a>` : `<span>:${card.port}</span>`;
+    let actions = `
+        ${card.url ? `<a class="icon-btn open" href="${esc(card.url)}" target="_blank"
+            rel="noopener" title="Open ${esc(card.url)}" aria-label="Open"><svg
+            viewBox="0 0 24 24">${ACTION_ICONS.open}</svg></a>` : ""}
+        ${iconButton("stop", `Stop ${card.label}`, `data-app-stop ${card.target}`)}`;
+
+    if (card.stopping || !card.running) {
+        kind    = "mid";
+        status  = `<span>${card.stopping ? "Stopping…" : "Starting…"}</span>`;
+        actions = "";
+    }
+
+    return `
+        <div class="running-row ${kind}"
+            title="${esc(card.label)}${where ? ` · ${esc(where)}` : ""}">
+            <i class="dot ${kind}"></i>
+            <div class="app-text"><strong>${esc(card.label)}</strong>${status}</div>
+            <div class="app-actions">${actions}</div>
+        </div>`;
 }
 
 /**
