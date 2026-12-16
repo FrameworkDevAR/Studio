@@ -95,8 +95,10 @@ the apps and servers of each project. See the README.
 - It listens on `127.0.0.1:9900` only, answers only a Host of `localhost:9900` or
   `127.0.0.1:9900`, and every action is a POST with the `X-Studio: 1` header.
 - Services start with `brew services run`, never `start` or `restart`: those install a
-  LaunchAgent and the user wants nothing to come up at login. Redis is the exception,
-  started with `start`, as in the SwiftBar plugin.
+  LaunchAgent, which brings a service back at login even after a stop. Redis is the
+  exception, started with `start`, as in the SwiftBar plugin. Only the Settings' At login
+  starts anything at login: Studio's own LaunchAgent, `com.studio.login`, which runs
+  `Studio.app --login` (so macOS names it Studio), which runs Apache and MariaDB with `run`.
 - The apps come from the SwiftBar plugin (`swiftbar.10s.js json`), so Studio and the
   menu always list the same ones.
 - Nothing particular to the user's machine goes in the code: projects, servers, the

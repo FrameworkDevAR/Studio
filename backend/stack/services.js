@@ -1,6 +1,9 @@
 // Apache, MariaDB and Redis: whether each runs, and starting and stopping them.
 
-import { BREW, HTTPD, DISK, run, versionOf } from "../core/system.js";
+import fs from "node:fs";
+import path from "node:path";
+
+import { BREW, HOME, HTTPD, DISK, run, versionOf } from "../core/system.js";
 import { forgetDatabases } from "../database/databases.js";
 
 
@@ -14,6 +17,16 @@ const SERVICES = {
     mariadb : { name : "MariaDB", process : [ "-x", "mariadbd" ],     start : "run"   },
     redis   : { name : "Redis",   process : [ "-x", "redis-server" ], start : "start" },
 };
+
+/**
+ * Studio's own LaunchAgent, which starts Apache and MariaDB at login when the Settings ask for
+ * it. The services themselves still start with `run`: their own LaunchAgents would bring them
+ * back at login after a stop too, and a stop from the menu or Studio would remove them.
+ */
+const LOGIN_AGENT = path.join(HOME, "Library", "LaunchAgents", "com.studio.login.plist");
+
+// Studio.app's program, which the LaunchAgent runs with --login, where setup.sh builds it.
+const APP = path.join(HOME, "Applications", "Studio.app", "Contents", "MacOS", "Studio");
 
 
 
@@ -120,6 +133,68 @@ async function stopAll() {
 
 
 
+
+// ------------------------------------------------------------------- login ---
+
+/**
+ * Whether Apache and MariaDB start at login.
+ * @returns {boolean}
+ */
+function readLogin() {
+    return fs.existsSync(LOGIN_AGENT);
+}
+
+/**
+ * Adds or removes Studio's LaunchAgent. launchd reads it at the next login, so adding it
+ * starts nothing now.
+ * @param {boolean} on
+ * @returns {void}
+ */
+function setLogin(on) {
+    if (!on) {
+        fs.rmSync(LOGIN_AGENT, { force : true });
+        return;
+    }
+
+    // Studio.app's own program, so macOS names the item Studio; the shell when it is not built.
+    const brew  = `'${BREW.replaceAll("'", "'\\''")}'`;
+    let program = [ APP, "--login", BREW ];
+    if (!fs.existsSync(APP)) {
+        program = [ "/bin/sh", "-c", `${brew} services run httpd; ${brew} services run mariadb` ];
+    }
+
+    const plist = [
+        `<?xml version="1.0" encoding="UTF-8"?>`,
+        `<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN"`
+            + ` "http://www.apple.com/DTDs/PropertyList-1.0.dtd">`,
+        `<plist version="1.0">`,
+        `<dict>`,
+        `    <key>Label</key><string>com.studio.login</string>`,
+        `    <key>ProgramArguments</key>`,
+        `    <array>`,
+        ...program.map((one) => `        <string>${escXml(one)}</string>`),
+        `    </array>`,
+        `    <key>RunAtLoad</key><true/>`,
+        `</dict>`,
+        `</plist>`,
+        ``,
+    ].join("\n");
+
+    fs.mkdirSync(path.dirname(LOGIN_AGENT), { recursive : true });
+    fs.writeFileSync(LOGIN_AGENT, plist);
+}
+
+/**
+ * Text as a plist's string holds it.
+ * @param {string} text
+ * @returns {string}
+ */
+function escXml(text) {
+    return text.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;");
+}
+
+
+
 // The public API
 export {
     readServices,
@@ -128,4 +203,6 @@ export {
     startAll,
     restartAll,
     stopAll,
+    readLogin,
+    setLogin,
 };

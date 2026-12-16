@@ -1,6 +1,7 @@
 // Studio.app: a small native window around Studio's page, with its own Dock icon. It starts
 // the server when it is not running, and leaves it running on quit, as the menu uses it too.
-// setup.sh builds it with swiftc, with no Xcode project.
+// With --login it is Studio's login item instead, and starts the services. setup.sh builds it
+// with swiftc, with no Xcode project.
 
 import Cocoa
 import WebKit
@@ -52,6 +53,21 @@ let NO_SERVER = """
 
 
 // ------------------------------------------------------------------- start ---
+
+// Studio's login item runs the app as `Studio --login <brew>`, so macOS names it Studio and not
+// the shell. It starts Apache and MariaDB as start all does, with `run`, and quits with no
+// window.
+let ARGS = CommandLine.arguments
+if ARGS.count == 3, ARGS[1] == "--login" {
+    for formula in [ "httpd", "mariadb" ] {
+        let brew = Process()
+        brew.executableURL = URL(fileURLWithPath: ARGS[2])
+        brew.arguments     = [ "services", "run", formula ]
+        try? brew.run()
+        brew.waitUntilExit()
+    }
+    exit(0)
+}
 
 let app      = NSApplication.shared
 let delegate = App()

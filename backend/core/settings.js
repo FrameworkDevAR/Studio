@@ -2,6 +2,8 @@
 // installed, and the range of versions each package of the stack may update to. Both are kept
 // in the config, which the plugin reads on every run, so a change applies at once. The page also
 // shows the last updates of the stack, and the paths the setup wrote, which it does not change.
+// Whether Apache and MariaDB start at login is the one setting kept out of the config: it is
+// Studio's LaunchAgent, there or not.
 
 import fs from "node:fs";
 import os from "node:os";
@@ -12,6 +14,7 @@ import { CONFIG, PATHS, readJson, versionOf } from "./system.js";
 import { toolsOf } from "./paths.js";
 import { isRange } from "./versions.js";
 import { readHistory, readVersions } from "../stack/brew.js";
+import { readLogin, setLogin } from "../stack/services.js";
 
 
 
@@ -43,7 +46,7 @@ const PATH_LABELS = {
 /**
  * The settings as the page shows them.
  * @typedef {{
- *     browser: string, editor: string, browsers: string[], editors: string[],
+ *     browser: string, editor: string, browsers: string[], editors: string[], login: boolean,
  *     versions: { name: string, label: string, version: string, range: string }[],
  *     history: ReturnType<typeof readHistory>,
  *     paths: { label: string, path: string, found: boolean }[],
@@ -67,6 +70,7 @@ function readSettings() {
         editor   : tools.editor,
         browsers : appsOf("browser", tools.browser),
         editors  : appsOf("editor", tools.editor),
+        login    : readLogin(),
         versions : readVersions(),
         history  : readHistory(),
         paths    : readPaths(),
@@ -88,14 +92,22 @@ function readPaths() {
 }
 
 /**
- * Saves one setting: the browser, the editor (either "" for the Mac's default), or a
- * package's range of versions ("" for its patches only).
+ * Saves one setting: the browser, the editor (either "" for the Mac's default), a package's
+ * range of versions ("" for its patches only), or whether the services start at login, which
+ * is a LaunchAgent and not the config.
  * @param {{ key: string, name?: string, value: string }} change
  * @returns {Promise<{ message: string }>}
  */
 async function saveSetting(change) {
     const value  = String(change.value ?? "").trim();
     const config = readConfig();
+
+    if (change.key === "login") {
+        setLogin(value === "on");
+        const message = value === "on" ? "Apache and MariaDB start at login"
+            : "Nothing starts at login";
+        return { message };
+    }
 
     if (change.key === "browser" || change.key === "editor") {
         setTool(config, change.key, value);

@@ -1,7 +1,7 @@
 // The Settings page, in three tabs. General: the browser and the editor Studio opens things
 // with, and the range of versions each package of the stack may update to, each saved to the
-// config as it changes. Updates: what is out, with buttons to update it, and the last updates.
-// Paths: those the setup wrote, only shown.
+// config as it changes, and whether Apache and MariaDB start at login. Updates: what is out,
+// with buttons to update it, and the last updates. Paths: those the setup wrote, only shown.
 
 import { act } from "../core/api.js";
 import { esc, icon, shortPath } from "../core/helpers.js";
@@ -71,8 +71,8 @@ function renderSettings() {
 }
 
 /**
- * The General tab: the apps, and the range of each package. The paths are drawn with it, as
- * they change only with the setup.
+ * The General tab: the apps, the range of each package, and what starts at login. The paths are
+ * drawn with it, as they change only with the setup.
  * @returns {void}
  */
 function renderGeneral() {
@@ -87,6 +87,12 @@ function renderGeneral() {
 
     document.getElementById("settings-versions").innerHTML = settings.versions
         .map((pkg) => row(pkg.label, versionHint(pkg), rangeSelect(pkg))).join("");
+
+    // Only Apache and MariaDB, as start all: Redis is not always wanted.
+    const login = [ [ "", "Start nothing" ], [ "on", "Start Apache and MariaDB" ] ];
+    document.getElementById("settings-login").innerHTML = row("At login",
+        "When you log in to the Mac, as Start all on the Overview does.",
+        selectOf("login", "", login, settings.login ? "on" : ""));
 
     document.getElementById("settings-paths").innerHTML = settings.paths
         .map((one) => row(one.label, `<code>${esc(shortPath(one.path))}</code>`,
@@ -261,7 +267,8 @@ function agoOf(at) {
 }
 
 /**
- * Saves a setting the page changed: the browser, the editor, or a package's range.
+ * Saves a setting the page changed: the browser, the editor, a package's range, or what starts
+ * at login.
  * @param {HTMLSelectElement} select
  * @returns {Promise<void>}
  */
