@@ -32,9 +32,21 @@ let BACKGROUND = NSColor(name: nil) { appearance in
 let SNAPSHOT = ProcessInfo.processInfo.environment["STUDIO_SNAPSHOT"]
 
 // Runs in the page before its own script: marks it as inside the app, so the sidebar makes
-// room for the window buttons.
+// room for the window buttons. The page covers the hidden title bar, so it says when a press
+// lands where a title bar would move the window: the page's header and the sidebar's top, off
+// any button, tab or field.
 let BRIDGE = """
     document.documentElement.classList.add("native");
+
+    document.addEventListener("mousedown", (event) => {
+        const spot = event.target.closest?.(".page-head, .brand, .sidebar");
+        const busy = "a, button, input, select, textarea, label, [tabindex], [contenteditable]";
+        if (event.button === 0 && spot && !event.target.closest(busy)
+            && (!spot.matches(".sidebar") || event.clientY < 40)) {
+            event.preventDefault();
+            webkit.messageHandlers.studio.postMessage("drag");
+        }
+    });
     """
 
 // Shown when the server doesn't answer after a while.
@@ -85,7 +97,7 @@ app.run()
  */
 final class App: NSObject, NSApplicationDelegate, NSWindowDelegate {
     var window: NSWindow!
-    var web: WKWebView!
+    var web: PageView!
     var retries = 0
 
     // Whether the window is back at its saved frame, before which nothing is saved.
@@ -148,9 +160,9 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate {
     /**
      * The page's view, with the bridge script, the inspector, and the delegates that open
      * links, files and downloads.
-     * - Returns: WKWebView
+     * - Returns: PageView
      */
-    func buildWebView() -> WKWebView {
+    func buildWebView() -> PageView {
         let config = WKWebViewConfiguration()
         let script = WKUserScript(
             source           : BRIDGE,
@@ -159,9 +171,10 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate {
         )
         config.websiteDataStore = .default()
         config.userContentController.addUserScript(script)
+        config.userContentController.add(self, name: "studio")
         config.preferences.setValue(true, forKey: "developerExtrasEnabled")
 
-        let web = WKWebView(frame: .zero, configuration: config)
+        let web = PageView(frame: .zero, configuration: config)
         web.navigationDelegate  = self
         web.uiDelegate          = self
         web.isInspectable       = true
@@ -173,8 +186,8 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate {
     }
 
     /**
-     * The window, with the title bar hidden behind the page, where it was last left. Its top
-     * still moves the window: over the sidebar, and over the page's padding above its title.
+     * The window, with the title bar hidden behind the page, where it was last left. The page
+     * says where a press moves it instead, as the bridge script does.
      * - Parameter web: the page's view
      * - Returns: NSWindow
      */
@@ -381,6 +394,58 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate {
      */
     func windowDidExitFullScreen(_ note: Notification) {
         sendFullScreen()
+    }
+}
+
+
+
+// -------------------------------------------------------------------- drag ---
+
+/**
+ * The page's view, which keeps the last press, as moving the window needs it and the page's
+ * word that the press may move it comes after.
+ */
+final class PageView: WKWebView {
+    var press: NSEvent?
+
+    /**
+     * Keeps the press, and gives it to the page.
+     * - Parameter event: the press
+     * - Returns: Void
+     */
+    override func mouseDown(with event: NSEvent) {
+        press = event
+        super.mouseDown(with: event)
+    }
+}
+
+extension App: WKScriptMessageHandler {
+    /**
+     * Moves the window from the press the page said is on its title bar, or on a double click
+     * zooms it, or what the Mac's settings say a title bar does.
+     * - Parameters:
+     *   - controller: the page's scripts
+     *   - message: "drag"
+     * - Returns: Void
+     */
+    func userContentController(
+        _ controller: WKUserContentController, didReceive message: WKScriptMessage
+    ) {
+        guard message.body as? String == "drag", let press = web.press else {
+            return
+        }
+
+        if press.clickCount < 2 {
+            window.performDrag(with: press)
+            return
+        }
+
+        let action = UserDefaults.standard.string(forKey: "AppleActionOnDoubleClick")
+        if action == "Minimize" {
+            window.miniaturize(nil)
+        } else if action != "None" {
+            window.zoom(nil)
+        }
     }
 }
 
