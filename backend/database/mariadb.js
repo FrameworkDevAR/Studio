@@ -13,8 +13,9 @@ import { rows, quote, forgetDatabases } from "./databases.js";
 
 
 
-// The config MariaDB reads first, which includes the others.
-const MY_CNF = path.join(PATHS.homebrew, "etc", "my.cnf");
+// The config MariaDB reads first, which includes the others: the my.cnf above the options
+// file's folder, as etc/mariadb/my.cnf since Homebrew's MariaDB 13.1, and etc/my.cnf before.
+const MY_CNF = path.join(path.dirname(path.dirname(MYSQL_CNF)), "my.cnf");
 
 /**
  * The options the page shows on their own, by group in the page. Any other

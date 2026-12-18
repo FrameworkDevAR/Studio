@@ -1021,8 +1021,8 @@ write_config() {
             printf '        "%s"%*s: "%s",\n' vhosts 4 "" "$VHOSTS"
             printf '        "%s"%*s: "%s",\n' phpIni 4 "" \
                 "$PREFIX/etc/php/{php}/conf.d/99-local-dev.ini"
-            printf '        "%s"%*s: "%s",\n' mysqlData 1 "" "$PREFIX/var/mysql"
-            printf '        "%s"%*s: "%s",\n' mysqlCnf 2 "" "$PREFIX/etc/my.cnf.d/local-dev.cnf"
+            printf '        "%s"%*s: "%s",\n' mysqlData 1 "" "$PREFIX/var/mariadb"
+            printf '        "%s"%*s: "%s",\n' mysqlCnf 2 "" "$PREFIX/etc/mariadb/my.cnf.d/local-dev.cnf"
             printf '        "%s"%*s: "%s",\n' apacheLog 1 "" "$PREFIX/var/log/httpd/error_log"
             printf '        "%s"%*s: "%s",\n' accessLog 1 "" "$PREFIX/var/log/httpd/access_log"
             printf '        "%s"%*s: "%s"\n' redisLog 2 "" "$PREFIX/var/log/redis.log"
